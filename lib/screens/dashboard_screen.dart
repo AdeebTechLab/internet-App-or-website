@@ -84,7 +84,7 @@ class DashboardScreen extends StatelessWidget {
                         child: _buildPendingInvoiceBanner(context, pendingInvoice).animate().fadeIn(delay: 100.ms).slideY(begin: -0.1),
                       ),
                     if (activePackageStatus == 'waiting_for_approval')
-                      _buildWaitingForApprovalCard(context).animate().fadeIn(delay: 200.ms).scale()
+                      _buildWaitingForApprovalCard(context, userData['lastReceiptUrl'] as String?).animate().fadeIn(delay: 200.ms).scale()
                     else if (activePackageStatus == 'rejected')
                       _buildRejectedInvoiceCard(context, activePackage, userData['rejectionRemarks'] ?? 'No remarks provided').animate().fadeIn(delay: 200.ms).scale()
                     else if ((isExpired || activePackage == null) && pendingInvoice != null)
@@ -587,7 +587,7 @@ class DashboardScreen extends StatelessWidget {
           ElevatedButton(
             onPressed: () async {
               // Replace with your actual WhatsApp channel link
-              final url = Uri.parse('https://whatsapp.com/channel/');
+              final url = Uri.parse('https://whatsapp.com/channel/0029VbDTfCN2975Gm5mJ9A1H');
               if (await canLaunchUrl(url)) {
                 await launchUrl(url, mode: LaunchMode.externalApplication);
               } else {
@@ -676,7 +676,7 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildWaitingForApprovalCard(BuildContext context) {
+  Widget _buildWaitingForApprovalCard(BuildContext context, String? receiptUrl) {
     return CustomCard(
       padding: const EdgeInsets.all(24),
       child: SizedBox(
@@ -704,8 +704,80 @@ class DashboardScreen extends StatelessWidget {
               color: const Color(0xFF434655),
             ),
           ),
+          if (receiptUrl != null && receiptUrl.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            TextButton.icon(
+              onPressed: () => _showReceiptDialog(context, receiptUrl),
+              icon: const Icon(Icons.receipt_long, color: Color(0xFF004AC6)),
+              label: Text(
+                'View Receipt',
+                style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF004AC6),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
+      ),
+    );
+  }
+
+  void _showReceiptDialog(BuildContext context, String imageUrl) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.9,
+            maxHeight: MediaQuery.of(context).size.height * 0.8,
+            minWidth: 300,
+            minHeight: 300,
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(color: Colors.white),
+              InteractiveViewer(
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.contain,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return const Center(child: CircularProgressIndicator());
+                  },
+                  errorBuilder: (context, error, stackTrace) => const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.broken_image, size: 64, color: Colors.grey),
+                        SizedBox(height: 8),
+                        Text('Failed to load image', style: TextStyle(color: Colors.grey)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white70,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.black),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

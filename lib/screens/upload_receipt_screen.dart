@@ -53,7 +53,7 @@ class _UploadReceiptScreenState extends State<UploadReceiptScreen> {
       
       if (receiptUrl != null) {
         // 2. Submit Invoice for Approval in Firestore
-        await _firebaseService.submitInvoiceForApproval(packageName, price, durationDays);
+        await _firebaseService.submitInvoiceForApproval(packageName, price, durationDays, receiptUrl: receiptUrl);
         
         // 3. Record transaction with receipt URL
         await _firebaseService.recordTransaction(

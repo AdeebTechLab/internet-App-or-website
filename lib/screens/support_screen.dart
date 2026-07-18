@@ -247,7 +247,7 @@ class _SupportScreenState extends State<SupportScreen> {
           'Call Support',
           '24/7',
           'Speak directly with a customer service agent.',
-          '1-800-FIBER',
+          '03184960461',
           true,
         ),
         const SizedBox(height: 16),
@@ -311,8 +311,8 @@ class _SupportScreenState extends State<SupportScreen> {
               onPressed: () async {
                 if (btnText == 'Create Ticket') {
                   _showCreateTicketDialog(context);
-                } else if (btnText == '1-800-FIBER') {
-                  final Uri url = Uri.parse('tel:180034237'); // 34237 is FIBER
+                } else if (btnText == '03184960461') {
+                  final Uri url = Uri.parse('tel:03184960461');
                   if (await canLaunchUrl(url)) {
                     await launchUrl(url);
                   } else {
@@ -533,21 +533,30 @@ class _SupportScreenState extends State<SupportScreen> {
                       final scaffoldMessenger = ScaffoldMessenger.of(context);
                       final auth = Provider.of<AuthProvider>(context, listen: false);
                       final user = auth.currentUser;
-                      final userName = user?.displayName ?? 'Valued Customer';
-                      final userEmail = user?.email ?? 'No Email';
+                      if (user == null) return;
                       
                       Navigator.pop(context); // Close dialog early
                       try {
+                        // Fetch real user data from Firestore
+                        final userDoc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+                        final userData = userDoc.data() as Map<String, dynamic>? ?? {};
+                        final userName = userData['fullName'] ?? user.displayName ?? 'Valued Customer';
+                        final customerId = userData['customerId'] ?? 'N/A';
+                        final userEmail = user.email ?? 'No Email';
+
                         await _firebaseService.createSupportTicket(
                           subject: subjectController.text,
                           description: descController.text,
                           category: selectedCategory,
+                          userName: userName,
+                          customerId: customerId,
                         );
 
                         // Send WhatsApp message
                         String message = '''*New Support Ticket* 🎫
 -------------------------------
 *Customer Name:* $userName
+*Customer ID:* $customerId
 *Email:* $userEmail
 *Category:* $selectedCategory
 *Subject:* ${subjectController.text}
@@ -555,7 +564,7 @@ class _SupportScreenState extends State<SupportScreen> {
 *Description:*
 ${descController.text}
 -------------------------------
-_Sent via DSL Network Cyber Internet App_''';
+_Sent via DSL Network App_''';
                         
                         final Uri whatsappUri = Uri.parse('https://wa.me/923184960461?text=${Uri.encodeComponent(message)}');
                         if (await canLaunchUrl(whatsappUri)) {

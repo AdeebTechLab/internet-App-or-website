@@ -101,20 +101,28 @@ class PaymentChallanScreen extends StatelessWidget {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'Total Amount',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF0B1C30),
+                                  Expanded(
+                                    child: Text(
+                                      'Total Amount',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color: const Color(0xFF0B1C30),
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    'Rs. ${price.toStringAsFixed(2)}',
-                                    style: GoogleFonts.poppins(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF004AC6),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        'Rs. ${price.toStringAsFixed(2)}',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF004AC6),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -148,43 +156,76 @@ class PaymentChallanScreen extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 12),
-                              Text(
-                                'Please send the total amount via EasyPaisa or JazzCash to the following number:',
-                                style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  color: const Color(0xFF434655),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      '03184960461',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 2,
-                                        color: const Color(0xFF0B1C30),
-                                      ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.02),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
                                     ),
-                                    IconButton(
-                                      icon: const Icon(Icons.copy, color: Color(0xFF004AC6)),
-                                      onPressed: () {
-                                        Clipboard.setData(const ClipboardData(text: '03184960461'));
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Number copied to clipboard!'),
-                                            backgroundColor: Colors.green,
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildPaymentDetailRow('Account Type', 'Easypaisa / Jazzcash', isBold: true),
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(vertical: 8),
+                                      child: Divider(color: Color(0xFFE2E8F0), height: 1),
+                                    ),
+                                    _buildPaymentDetailRow('Account Title', 'Muhammad Arbab', isBold: true),
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(vertical: 8),
+                                      child: Divider(color: Color(0xFFE2E8F0), height: 1),
+                                    ),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Account Number',
+                                              style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF737686)),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '03184960461',
+                                              style: GoogleFonts.poppins(
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.bold,
+                                                letterSpacing: 1.5,
+                                                color: const Color(0xFF004AC6),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Material(
+                                          color: const Color(0xFFF8FAFC),
+                                          shape: const CircleBorder(),
+                                          child: InkWell(
+                                            customBorder: const CircleBorder(),
+                                            onTap: () {
+                                              Clipboard.setData(const ClipboardData(text: '03184960461'));
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                const SnackBar(
+                                                  content: Text('Number copied to clipboard!'),
+                                                  backgroundColor: Colors.green,
+                                                  behavior: SnackBarBehavior.floating,
+                                                ),
+                                              );
+                                            },
+                                            child: const Padding(
+                                              padding: EdgeInsets.all(8.0),
+                                              child: Icon(Icons.copy_rounded, color: Color(0xFF004AC6), size: 20),
+                                            ),
                                           ),
-                                        );
-                                      },
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -234,6 +275,29 @@ class PaymentChallanScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildPaymentDetailRow(String label, String value, {bool isBold = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: const Color(0xFF737686),
+          ),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+            color: isBold ? const Color(0xFF004AC6) : const Color(0xFF0B1C30),
+          ),
+        ),
+      ],
     );
   }
 

@@ -53,6 +53,10 @@ class AuthProvider with ChangeNotifier {
     required String fullName,
     required String mobileNumber,
     required String address,
+    required String cnic,
+    required String cnicFrontUrl,
+    required String cnicBackUrl,
+    String? profileUrl,
   }) async {
     _isLoading = true;
     _error = null;
@@ -65,7 +69,15 @@ class AuthProvider with ChangeNotifier {
         fullName: fullName,
         mobileNumber: mobileNumber,
         address: address,
+        cnic: cnic,
+        cnicFrontUrl: cnicFrontUrl,
+        cnicBackUrl: cnicBackUrl,
+        profileUrl: profileUrl,
       );
+
+      // Sign out immediately so user is forced to login manually
+      await _firebaseService.signOut();
+
       _role = 'user';
       _isLoading = false;
       notifyListeners();

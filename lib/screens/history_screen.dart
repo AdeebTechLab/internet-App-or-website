@@ -47,7 +47,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 if (_selectedIndex == 0)
                   _buildPaymentsList(context)
                 else if (_selectedIndex == 1)
-                  _buildEmptyState('No package history found.')
+                  _buildPackagesList(context)
                 else
                   _buildEmptyState('No usage data available.'),
               ],
@@ -258,6 +258,135 @@ class _HistoryScreenState extends State<HistoryScreen> {
           },
         );
       }
+    );
+  }
+
+  Widget _buildPackagesList(BuildContext context) {
+    final dataProvider = Provider.of<DataProvider>(context, listen: false);
+    
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: dataProvider.transactionsStream,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(color: Color(0xFF004AC6)));
+        }
+        
+        if (snapshot.hasError) {
+          return Center(
+            child: Text(
+              "Error fetching history.",
+              style: GoogleFonts.inter(color: Colors.red),
+            ),
+          );
+        }
+
+        final allDocs = snapshot.data?.docs.toList() ?? [];
+        final docs = allDocs.where((doc) => doc.data()['status'] == 'Approved').toList();
+        
+        docs.sort((a, b) {
+          final tA = a.data()['date'] as Timestamp?;
+          final tB = b.data()['date'] as Timestamp?;
+          if (tA == null && tB == null) return 0;
+          if (tA == null) return 1;
+          if (tB == null) return -1;
+          return tB.compareTo(tA);
+        });
+
+        if (docs.isEmpty) {
+          return Center(
+            child: Text(
+              "No package history found.",
+              style: GoogleFonts.inter(color: const Color(0xFF737686)),
+            ),
+          ).animate().fadeIn(duration: 500.ms);
+        }
+
+        return ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: docs.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 16),
+          itemBuilder: (context, index) {
+            final data = docs[index].data();
+            final Timestamp? timestamp = data['date'];
+            final String dateStr = timestamp != null ? DateFormat('MMM dd, yyyy').format(timestamp.toDate()) : 'Unknown date';
+            // Approximate expiry date as +30 days from activation
+            final String expiryDateStr = timestamp != null 
+              ? DateFormat('MMM dd, yyyy').format(timestamp.toDate().add(const Duration(days: 30))) 
+              : 'Unknown date';
+            
+            return _buildPackageHistoryItem(
+              data['packageName'] ?? 'Unknown Package',
+              dateStr,
+              expiryDateStr,
+            ).animate().fadeIn(delay: Duration(milliseconds: 100 * index)).slideX(begin: 0.1);
+          },
+        );
+      }
+    );
+  }
+
+  Widget _buildPackageHistoryItem(String title, String activationDate, String expiryDate) {
+    return CustomCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.poppins(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF004AC6),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'Activated',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: Colors.green,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Activated On', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF737686))),
+                    const SizedBox(height: 4),
+                    Text(activationDate, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500, color: const Color(0xFF0B1C30))),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Expires On', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF737686))),
+                    const SizedBox(height: 4),
+                    Text(expiryDate, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500, color: const Color(0xFF0B1C30))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

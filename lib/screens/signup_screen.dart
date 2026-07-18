@@ -1,9 +1,15 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../providers/auth_provider.dart';
+import '../services/cloudinary_service.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -23,6 +29,171 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _addressController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController = TextEditingController();
+  final TextEditingController _cnicController = TextEditingController();
+
+  final _phoneFormatter = MaskTextInputFormatter(
+    mask: '+92 ### #######',
+    filter: { "#": RegExp(r'[0-9]') },
+    type: MaskAutoCompletionType.lazy,
+  );
+
+  final _cnicFormatter = MaskTextInputFormatter(
+    mask: '#####-#######-#',
+    filter: { "#": RegExp(r'[0-9]') },
+    type: MaskAutoCompletionType.lazy,
+  );
+
+  XFile? _cnicFrontImage;
+  XFile? _cnicBackImage;
+  XFile? _profileImage;
+  bool _isUploadingImages = false;
+
+  Future<void> _pickImage(bool isFront) async {
+    final ImageSource? source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Text(
+                  'Select Image Source',
+                  style: GoogleFonts.inter(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF0B1C30),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF004AC6)),
+                title: Text('Camera', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500)),
+                onTap: () => Navigator.of(context).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF004AC6)),
+                title: Text('Gallery', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500)),
+                onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (source != null) {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(source: source);
+      if (image != null) {
+        setState(() {
+          if (isFront) {
+            _cnicFrontImage = image;
+          } else {
+            _cnicBackImage = image;
+          }
+        });
+      }
+    }
+  }
+
+  Future<void> _pickProfileImage() async {
+    final ImageSource? source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Text(
+                  'Select Profile Picture',
+                  style: GoogleFonts.inter(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF0B1C30),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF004AC6)),
+                title: Text('Camera', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500)),
+                onTap: () => Navigator.of(context).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF004AC6)),
+                title: Text('Gallery', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500)),
+                onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (source != null) {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(source: source);
+      if (image != null) {
+        setState(() {
+          _profileImage = image;
+        });
+      }
+    }
+  }
+
+  Widget _buildProfilePicUpload() {
+    return Center(
+      child: GestureDetector(
+        onTap: _pickProfileImage,
+        child: Stack(
+          children: [
+            Container(
+              width: 100,
+              height: 100,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE5EEFF),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFF004AC6).withOpacity(0.2), width: 2),
+                image: _profileImage != null
+                    ? DecorationImage(
+                        image: kIsWeb ? NetworkImage(_profileImage!.path) : FileImage(File(_profileImage!.path)) as ImageProvider,
+                        fit: BoxFit.cover,
+                      )
+                    : null,
+              ),
+              child: _profileImage == null
+                  ? const Icon(Icons.person_outline, size: 40, color: Color(0xFF004AC6))
+                  : null,
+            ),
+            Positioned(
+              bottom: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF004AC6),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const Icon(Icons.camera_alt, color: Colors.white, size: 16),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _handleSignup() async {
     if (_passwordController.text != _confirmPasswordController.text) {
@@ -30,6 +201,54 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
     
+    if (_cnicController.text.trim().isEmpty || _cnicFrontImage == null || _cnicBackImage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Please provide CNIC number and both images"), backgroundColor: Colors.red));
+      return;
+    }
+    
+    setState(() {
+      _isUploadingImages = true;
+    });
+
+    String? frontUrl;
+    String? backUrl;
+    String? profileUrl;
+
+    try {
+      if (_profileImage != null) {
+        final profileBytes = await _profileImage!.readAsBytes();
+        profileUrl = await CloudinaryService.uploadImage(profileBytes, _profileImage!.name);
+      }
+
+      final frontBytes = await _cnicFrontImage!.readAsBytes();
+      frontUrl = await CloudinaryService.uploadImage(frontBytes, _cnicFrontImage!.name);
+      
+      final backBytes = await _cnicBackImage!.readAsBytes();
+      backUrl = await CloudinaryService.uploadImage(backBytes, _cnicBackImage!.name);
+    } catch (e) {
+      setState(() {
+        _isUploadingImages = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Failed to upload CNIC images: $e"), backgroundColor: Colors.red));
+      }
+      return;
+    }
+
+    if (frontUrl == null || backUrl == null) {
+      setState(() {
+        _isUploadingImages = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Image upload returned null"), backgroundColor: Colors.red));
+      }
+      return;
+    }
+
+    setState(() {
+      _isUploadingImages = false;
+    });
+
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final success = await auth.signup(
       email: _emailController.text.trim(),
@@ -37,10 +256,17 @@ class _SignupScreenState extends State<SignupScreen> {
       fullName: _nameController.text.trim(),
       mobileNumber: _mobileController.text.trim(),
       address: _addressController.text.trim(),
+      cnic: _cnicController.text.trim(),
+      cnicFrontUrl: frontUrl,
+      cnicBackUrl: backUrl,
+      profileUrl: profileUrl,
     );
 
     if (success && mounted) {
-      context.go('/dashboard');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Registration successful. Please login.'), backgroundColor: Colors.green),
+      );
+      context.go('/login');
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(auth.error ?? 'Signup Failed'), backgroundColor: Colors.red),
@@ -119,33 +345,64 @@ class _SignupScreenState extends State<SignupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _buildProfilePicUpload(),
+        const SizedBox(height: 24),
         _buildTextField(
           label: 'Full Name',
-          hint: 'Jane Doe',
+          hint: 'Ali Raza',
           icon: Icons.person_outline,
           controller: _nameController,
         ),
         const SizedBox(height: 16),
         _buildTextField(
           label: 'Mobile Number',
-          hint: '(555) 123-4567',
+          hint: '+92 000 0000000',
           icon: Icons.phone_iphone,
           controller: _mobileController,
+          keyboardType: TextInputType.phone,
+          inputFormatters: [_phoneFormatter],
         ),
         const SizedBox(height: 16),
         _buildTextField(
           label: 'Email Address',
-          hint: 'jane@example.com',
+          hint: 'ali.raza@example.com',
           icon: Icons.mail_outline,
           controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
         ),
         const SizedBox(height: 16),
         _buildTextField(
           label: 'Service Address',
-          hint: '123 Fiber Optic Way',
+          hint: 'House 123, Street 4, Lahore',
           icon: Icons.home_outlined,
           maxLines: 2,
           controller: _addressController,
+        ),
+        const SizedBox(height: 16),
+        _buildTextField(
+          label: 'CNIC Number',
+          hint: '12345-1234567-1',
+          icon: Icons.badge_outlined,
+          controller: _cnicController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [_cnicFormatter],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'CNIC Images',
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: const Color(0xFF0B1C30),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: _buildImagePickerTile(true)),
+            const SizedBox(width: 16),
+            Expanded(child: _buildImagePickerTile(false)),
+          ],
         ),
         const SizedBox(height: 16),
         _buildPasswordField(
@@ -212,7 +469,7 @@ class _SignupScreenState extends State<SignupScreen> {
           child: Consumer<AuthProvider>(
             builder: (context, auth, _) {
               return ElevatedButton(
-                onPressed: (_agreedToTerms && !auth.isLoading) ? _handleSignup : null,
+                onPressed: (_agreedToTerms && !auth.isLoading && !_isUploadingImages) ? _handleSignup : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF004AC6),
                   foregroundColor: Colors.white,
@@ -222,7 +479,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   elevation: 0,
                 ),
-                child: auth.isLoading
+                child: (auth.isLoading || _isUploadingImages)
                     ? const SizedBox(
                         height: 20,
                         width: 20,
@@ -249,6 +506,8 @@ class _SignupScreenState extends State<SignupScreen> {
     required IconData icon,
     int maxLines = 1,
     TextEditingController? controller,
+    TextInputType? keyboardType,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,6 +530,8 @@ class _SignupScreenState extends State<SignupScreen> {
           child: TextField(
             controller: controller,
             maxLines: maxLines,
+            keyboardType: keyboardType,
+            inputFormatters: inputFormatters,
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: GoogleFonts.inter(color: const Color(0xFFC3C6D7), fontSize: 14),
@@ -281,6 +542,42 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildImagePickerTile(bool isFront) {
+    final image = isFront ? _cnicFrontImage : _cnicBackImage;
+    return GestureDetector(
+      onTap: () => _pickImage(isFront),
+      child: Container(
+        height: 120,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: image != null
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: kIsWeb 
+                    ? Image.network(image.path, fit: BoxFit.cover) 
+                    : Image.file(File(image.path), fit: BoxFit.cover),
+              )
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.add_a_photo, color: Color(0xFFC3C6D7), size: 32),
+                  const SizedBox(height: 8),
+                  Text(
+                    isFront ? 'Front Side' : 'Back Side',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF737686),
+                    ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 

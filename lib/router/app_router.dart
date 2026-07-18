@@ -15,6 +15,7 @@ import '../widgets/bottom_nav_bar.dart';
 
 import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/admin/admin_users_screen.dart';
+import '../screens/admin/admin_user_details_screen.dart';
 import '../screens/admin/admin_transactions_screen.dart';
 import '../screens/admin/admin_tickets_screen.dart';
 import '../screens/admin/admin_settings_screen.dart';
@@ -61,6 +62,15 @@ final goRouter = GoRouter(
       builder: (context, state) {
         final target = state.extra as String? ?? 'admin';
         return NotificationsScreen(target: target);
+      },
+    ),
+    GoRoute(
+      path: '/admin-user-details',
+      builder: (context, state) {
+        final Map<String, dynamic> extra = state.extra as Map<String, dynamic>;
+        final String userId = extra['userId'] as String;
+        final Map<String, dynamic> userData = extra['userData'] as Map<String, dynamic>;
+        return AdminUserDetailsScreen(userId: userId, initialUserData: userData);
       },
     ),
     ShellRoute(
@@ -202,7 +212,6 @@ class _AdminScaffoldWithNavBarState extends State<AdminScaffoldWithNavBar> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: true,
       body: widget.child,
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _calculateSelectedIndex(context),

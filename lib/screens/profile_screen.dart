@@ -124,8 +124,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _pickAndUploadImage(BuildContext context) async {
+    final ImageSource? source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Text(
+                  'Select Profile Picture',
+                  style: GoogleFonts.inter(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF0B1C30),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined, color: Color(0xFF004AC6)),
+                title: Text('Camera', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500)),
+                onTap: () => Navigator.of(context).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: Color(0xFF004AC6)),
+                title: Text('Gallery', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500)),
+                onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (source == null) return;
+
     final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    final pickedFile = await picker.pickImage(source: source);
     
     if (pickedFile != null) {
       setState(() {
@@ -266,14 +306,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildSocialMediaSection(context),
                     const SizedBox(height: 32),
                     _buildLogoutButton(context, auth),
-                    const SizedBox(height: 16),
-                    Text(
-                      'App Version v1.2.4',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: const Color(0xFF737686),
-                      ),
-                    ),
                   ],
                 ),
               );
@@ -347,24 +379,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         Stack(
           children: [
-            Container(
-              width: 128,
-              height: 128,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF4FF),
-                borderRadius: BorderRadius.circular(32),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 30,
-                    offset: const Offset(0, 10),
+            GestureDetector(
+              onTap: _isUploadingPic ? null : () => _pickAndUploadImage(context),
+              child: Container(
+                width: 128,
+                height: 128,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF4FF),
+                  borderRadius: BorderRadius.circular(32),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 30,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                  image: DecorationImage(
+                    image: photoUrl != null && photoUrl.isNotEmpty
+                        ? NetworkImage(photoUrl)
+                        : const NetworkImage('https://ui-avatars.com/api/?name=User&background=0D8ABC&color=fff') as ImageProvider,
+                    fit: BoxFit.cover,
                   ),
-                ],
-                image: DecorationImage(
-                  image: photoUrl != null && photoUrl.isNotEmpty
-                      ? NetworkImage(photoUrl)
-                      : const NetworkImage('https://ui-avatars.com/api/?name=User&background=0D8ABC&color=fff') as ImageProvider,
-                  fit: BoxFit.cover,
                 ),
               ),
             ),
@@ -670,70 +705,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
               color: const Color(0xFF434655),
             ),
           ),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildSocialIcon(
-                context,
-                icon: Icons.facebook,
-                label: 'Facebook',
-                color: const Color(0xFF1877F2),
-                url: 'https://facebook.com',
+          const SizedBox(height: 16),
+          InkWell(
+            onTap: () async {
+              final uri = Uri.parse('https://www.tiktok.com/@raja.arbab.fazi?_r=1&_t=ZS-981XTZjpFcD');
+              if (await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              } else {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not open TikTok link')),
+                  );
+                }
+              }
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
               ),
-              _buildSocialIcon(
-                context,
-                icon: Icons.camera_alt_outlined,
-                label: 'Instagram',
-                color: const Color(0xFFE1306C),
-                url: 'https://instagram.com',
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: const BoxDecoration(
+                      color: Colors.black,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.music_note, color: Colors.white, size: 24),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Follow us on TikTok',
+                          style: GoogleFonts.poppins(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        Text(
+                          '@raja.arbab.fazi',
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.black54),
+                ],
               ),
-              _buildSocialIcon(
-                context,
-                icon: Icons.music_note,
-                label: 'TikTok',
-                color: const Color(0xFF000000),
-                url: 'https://tiktok.com',
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSocialIcon(BuildContext context, {required IconData icon, required String label, required Color color, required String url}) {
-    return GestureDetector(
-      onTap: () async {
-        final uri = Uri.parse(url);
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-        } else {
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Could not open link')),
-            );
-          }
-        }
-      },
-      child: Column(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 28),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: const Color(0xFF434655),
             ),
           ),
         ],

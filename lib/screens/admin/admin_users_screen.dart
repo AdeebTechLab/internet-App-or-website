@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:go_router/go_router.dart';
 import '../../services/firebase_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../widgets/custom_card.dart';
 
-class AdminUsersScreen extends StatelessWidget {
+class AdminUsersScreen extends StatefulWidget {
   const AdminUsersScreen({super.key});
+
+  @override
+  State<AdminUsersScreen> createState() => _AdminUsersScreenState();
+}
+
+class _AdminUsersScreenState extends State<AdminUsersScreen> {
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   void _showApprovalDialog(BuildContext context, String userId, Map<String, dynamic> package) {
     showDialog(
@@ -80,20 +89,66 @@ class AdminUsersScreen extends StatelessWidget {
         title: Text('Manage Users', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.w600)),
         backgroundColor: const Color(0xFF004AC6),
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: firebaseService.getAllUsersStream(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return const Center(child: Text('No users found.'));
-          }
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value.toLowerCase();
+                });
+              },
+              decoration: InputDecoration(
+                hintText: 'Search users by name, email, or ID...',
+                prefixIcon: const Icon(Icons.search, color: Color(0xFF004AC6)),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF004AC6), width: 2),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot>(
+              stream: firebaseService.getAllUsersStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return const Center(child: Text('No users found.'));
+                }
 
-          final users = snapshot.data!.docs.where((d) => (d.data() as Map<String,dynamic>)['role'] != 'admin').toList();
+                var users = snapshot.data!.docs.where((d) => (d.data() as Map<String,dynamic>)['role'] != 'admin').toList();
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
+                if (_searchQuery.isNotEmpty) {
+                  users = users.where((d) {
+                    final data = d.data() as Map<String, dynamic>;
+                    final name = (data['fullName'] ?? '').toString().toLowerCase();
+                    final email = (data['email'] ?? '').toString().toLowerCase();
+                    final customerId = (data['customerId'] ?? '').toString().toLowerCase();
+                    return name.contains(_searchQuery) || email.contains(_searchQuery) || customerId.contains(_searchQuery);
+                  }).toList();
+                }
+
+                if (users.isEmpty) {
+                  return const Center(child: Text('No matching users found.'));
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: users.length,
             itemBuilder: (context, index) {
               final userData = users[index].data() as Map<String, dynamic>;
@@ -103,44 +158,51 @@ class AdminUsersScreen extends StatelessWidget {
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: CustomCard(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(userData['fullName'] ?? 'Unknown User', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
-                          ),
-                          if (isPending)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                              child: const Text('Pending', style: TextStyle(color: Colors.orange, fontSize: 12)),
+                child: InkWell(
+                  onTap: () {
+                    context.push('/admin-user-details', extra: {'userId': userId, 'userData': userData});
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: CustomCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(userData['fullName'] ?? 'Unknown User', style: GoogleFonts.poppins(fontWeight: FontWeight.bold, fontSize: 16)),
                             ),
-                          IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red),
-                            onPressed: () => _showDeleteDialog(context, userId, userData['fullName'] ?? 'Unknown User'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text('Email: ${userData['email']}'),
-                      Text('Mobile: ${userData['mobileNumber']}'),
-                      if (isPending && pendingPackage != null) ...[
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: () => _showApprovalDialog(context, userId, pendingPackage),
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
-                          child: const Text('Approve Package'),
+                            if (isPending)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+                                child: const Text('Pending', style: TextStyle(color: Colors.orange, fontSize: 12)),
+                              ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              onPressed: () => _showDeleteDialog(context, userId, userData['fullName'] ?? 'Unknown User'),
+                            ),
+                          ],
                         ),
-                      ] else if (userData['activePackageStatus'] == 'active') ...[
                         const SizedBox(height: 8),
-                        Text('Active Package: ${userData['activePackage']?['name']}'),
-                      ]
-                    ],
+                        Text('User ID: ${userData['customerId'] ?? 'N/A'}', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF004AC6))),
+                        Text('Email: ${userData['email']}'),
+                        Text('Mobile: ${userData['mobileNumber']}'),
+                        if (isPending && pendingPackage != null) ...[
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: () => _showApprovalDialog(context, userId, pendingPackage),
+                            style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                            child: const Text('Approve Package'),
+                          ),
+                        ] else if (userData['activePackageStatus'] == 'active') ...[
+                          const SizedBox(height: 8),
+                          Text('Active Package: ${userData['activePackage']?['name']}'),
+                        ]
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -148,6 +210,9 @@ class AdminUsersScreen extends StatelessWidget {
           );
         },
       ),
+    ),
+    ],
+    ),
     );
   }
 }

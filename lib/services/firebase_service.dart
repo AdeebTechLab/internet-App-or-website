@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -18,6 +19,10 @@ class FirebaseService {
     required String fullName,
     required String mobileNumber,
     required String address,
+    required String cnic,
+    required String cnicFrontUrl,
+    required String cnicBackUrl,
+    String? profileUrl,
   }) async {
     try {
       UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
@@ -25,13 +30,20 @@ class FirebaseService {
         password: password,
       );
 
+      final String customerId = (Random().nextInt(900000) + 100000).toString();
+
       // Create initial user document in Firestore
       await _firestore.collection('users').doc(userCredential.user!.uid).set({
         'uid': userCredential.user!.uid,
+        'customerId': customerId,
         'email': email,
         'fullName': fullName,
         'mobileNumber': mobileNumber,
         'address': address,
+        'cnic': cnic,
+        'cnicFrontUrl': cnicFrontUrl,
+        'cnicBackUrl': cnicBackUrl,
+        if (profileUrl != null) 'profilePic': profileUrl,
         'createdAt': FieldValue.serverTimestamp(),
         // Initial package state - user will not have an active package until they purchase one
         'activePackage': null, 
@@ -88,7 +100,7 @@ class FirebaseService {
   }
 
   // Submit Invoice for Approval
-  Future<void> submitInvoiceForApproval(String packageName, double price, int durationDays) async {
+  Future<void> submitInvoiceForApproval(String packageName, double price, int durationDays, {String? receiptUrl}) async {
     if (currentUserId == null) throw Exception('User not logged in');
 
     await _firestore.collection('users').doc(currentUserId).update({
@@ -100,6 +112,7 @@ class FirebaseService {
         'price': price,
         'speed': '100 Mbps', // Example speed
       },
+      if (receiptUrl != null) 'lastReceiptUrl': receiptUrl,
     });
   }
 
@@ -151,11 +164,15 @@ class FirebaseService {
     required String subject,
     required String description,
     required String category,
+    required String userName,
+    required String customerId,
   }) async {
     if (currentUserId == null) throw Exception('User not logged in');
     
     await _firestore.collection('support_tickets').add({
       'userId': currentUserId,
+      'userName': userName,
+      'customerId': customerId,
       'subject': subject,
       'description': description,
       'category': category,
@@ -243,6 +260,22 @@ class FirebaseService {
     });
   }
 
+  Future<void> deleteTransactions(List<String> txIds) async {
+    final batch = _firestore.batch();
+    for (var id in txIds) {
+      batch.delete(_firestore.collection('transactions').doc(id));
+    }
+    await batch.commit();
+  }
+
+  Future<void> deleteSupportTickets(List<String> ticketIds) async {
+    final batch = _firestore.batch();
+    for (var id in ticketIds) {
+      batch.delete(_firestore.collection('support_tickets').doc(id));
+    }
+    await batch.commit();
+  }
+
   Future<void> resolveTicket(String ticketId) async {
     await _firestore.collection('support_tickets').doc(ticketId).update({
       'status': 'Resolved',
@@ -258,6 +291,14 @@ class FirebaseService {
     // In a real production app, this would also need a Cloud Function to delete the Auth record.
     // Here we delete their Firestore document to remove them from the app system.
     await _firestore.collection('users').doc(userId).delete();
+  }
+
+  Future<void> updateUserAdminDetails(String userId, Map<String, dynamic> data) async {
+    await _firestore.collection('users').doc(userId).update(data);
+  }
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> getUserStream(String userId) {
+    return _firestore.collection('users').doc(userId).snapshots();
   }
 
   // --- Notifications ---
